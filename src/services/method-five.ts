@@ -1,15 +1,15 @@
 import type {generateCombinedFormulas,generateRecommendationPack} from '../core/combined-formulas';
 import type {generateAdaptiveFive} from '../core/adaptive-five';
-import type {generateSelectedFive} from '../core/selected-five';
+import type {WeeklyPack,WeeklyState} from '../core/weekly-improvement';
 import type {Draw} from '../core/data';
 import type {checkGame} from '../core/ticket';
 import {buildMixedPortfolio} from '../core/top-two-portfolio';
 import {recentPatternProfile} from '../core/recent-patterns';
 import {validateDraws,type Dataset} from '../core/data';import {dataSignature,BASE_WEIGHTS,FACTORS} from '../core/advanced-model';import {METHOD_FIVE_VERSION,METHOD_IDS,type MethodFiveResult} from '../core/method-five';import {portfolioCoverage} from '../core/portfolio-coverage';import {validCombination} from '../core/combination-groups';
 export interface MethodMetric {rounds:number;tickets:number;averageMatches:number;winningTickets:number;winningRounds:number;matchCounts:number[];rankCounts:number[];againstUniformMean:{difference:number;adjustedP:number;ci:number[]}|null}
-export interface SelectedRound {draw:Draw;replayed:boolean;tickets:(ReturnType<typeof generateSelectedFive>['games'][number]&ReturnType<typeof checkGame>)[]}
+export interface SelectedRound {draw:Draw;replayed:boolean;tickets:(WeeklyPack['games'][number]&ReturnType<typeof checkGame>)[]}
 export interface SelectedFiveData {
- upcoming:ReturnType<typeof generateSelectedFive>;latest:SelectedRound;
+ upcoming:WeeklyPack;latest:SelectedRound;weekly?:WeeklyState;
  archive:SelectedRound[];
  history:{version:string;baseSignature:string;rows:SelectedRound[];best:{rank:number;round:number;slot:string}|null;totals:number[][]};
  updatedAt:string;

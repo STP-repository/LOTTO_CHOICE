@@ -9,6 +9,7 @@ import {buildMixedPortfolio, buildLowOverlapPortfolio, MIXED_DISPLAY_ORDER} from
 import {checkGame} from '../src/core/ticket';
 import type {MethodHits,SelectedRound} from '../src/services/method-five';
 import {generateSelectedFive,SELECTED_FIVE_VERSION} from '../src/core/selected-five';
+import {reviewWeekly,WEEKLY_VERSION} from '../src/core/weekly-improvement';
 
 const draws = validateDraws(JSON.parse(await readFile('public/data/full-history.json', 'utf8')).draws);
 const previous: Partial<MethodHits> = await readFile('public/data/method-hits.json', 'utf8')
@@ -53,8 +54,6 @@ const pastPack = previousResult ?? (() => {
     tickets: [...secondary, ...pack.markov.games].map(({numbers}) => ({numbers, ...checkGame(numbers, settled)}))};
 })();
 const oldSelected=previous.selected;
-const selectedUpcoming=previous.signature===dataSignature(draws)&&oldSelected?.upcoming.targetRound===targetRound&&oldSelected.upcoming.version===SELECTED_FIVE_VERSION
-  ?oldSelected.upcoming:generateSelectedFive(draws);
 const savedSelected=oldSelected?.upcoming.targetRound===settled.round?oldSelected.upcoming:undefined;
 const savedLatest=oldSelected?.latest.draw.round===settled.round&&!oldSelected.latest.replayed?oldSelected.latest:undefined;
 const selectedLatest:SelectedRound=savedLatest?{
@@ -63,6 +62,10 @@ const selectedLatest:SelectedRound=savedLatest?{
   draw:settled,replayed:!savedSelected,tickets:(savedSelected??generateSelectedFive(draws.slice(0,-1))).games
     .map(game=>({...game,...checkGame(game.numbers,settled)})),
 };
+const cachedWeekly=oldSelected?.weekly?.version===WEEKLY_VERSION&&oldSelected.weekly.signature===dataSignature(draws)&&
+ oldSelected.upcoming.targetRound===targetRound&&oldSelected.upcoming.version===WEEKLY_VERSION;
+const weeklyResult=cachedWeekly?{pack:oldSelected!.upcoming,state:oldSelected!.weekly!}:reviewWeekly(draws,selectedLatest,oldSelected?.weekly);
+const selectedUpcoming=weeklyResult.pack;
 const oldHistory=oldSelected?.history;
 const historyStart=Math.max(100,draws.length-10);
 const baseSignature=dataSignature(draws.slice(0,historyStart));
@@ -86,7 +89,7 @@ for(const row of historyRows)row.tickets.forEach((ticket,i)=>{
 });
 const archive=(oldSelected?.archive??[]).filter(row=>row.draw.round!==selectedLatest.draw.round);
 if(!selectedLatest.replayed)archive.push(selectedLatest);
-const selected={upcoming:selectedUpcoming,latest:selectedLatest,archive,
+const selected={upcoming:selectedUpcoming,latest:selectedLatest,archive,weekly:weeklyResult.state,
   history:{version:SELECTED_FIVE_VERSION,baseSignature,rows:historyRows,best,totals:selectedTotals},updatedAt:new Date().toISOString()};
 await writeFile('public/data/method-hits.json', JSON.stringify({
   signature: dataSignature(draws), first: draws[100].round, last: draws.at(-1)!.round,

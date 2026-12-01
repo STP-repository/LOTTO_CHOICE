@@ -13,7 +13,7 @@ export const SELECTED_POLICIES=[
  {id:'overdue',name:'미출현 기간 가중 추출',salt:78366,description:'마지막 출현 후 경과 회차를 정규화한 기존 model.gap에 0.2를 더해 가중 추출'},
 ] as const;
 
-export function selectedIdentity(pack:ReturnType<typeof generateSelectedFive>){
+export function selectedIdentity(pack:{games:{numbers:number[]}[]}){
  return pack.games.map(game=>game.numbers.join(',')).sort().join(';');
 }
 

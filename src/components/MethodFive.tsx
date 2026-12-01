@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {selectedIdentity,type generateSelectedFive} from '../core/selected-five';
+import {selectedIdentity} from '../core/selected-five';
 import type {Dataset} from '../core/data';
 import {dataSignature} from '../core/advanced-model';
 import {parseFilterNumbers} from '../core/frequency-filter-five';
@@ -8,8 +8,9 @@ import {saveSelectedNumbers} from '../services/saved-numbers';
 import {Balls} from './Charts';
 import DrawAnimation from './DrawAnimation';
 import {SelectedHistory} from './MethodHits';
+import {WEEKLY_VERSION,type WeeklyPack} from '../core/weekly-improvement';
 
-type CombinedResult = ReturnType<typeof generateSelectedFive>;
+type CombinedResult = WeeklyPack;
 
 
 export default function MethodFive({fallback}:{fallback:Dataset|null}) {
@@ -54,15 +55,15 @@ export default function MethodFive({fallback}:{fallback:Dataset|null}) {
     finish();if('error' in data)setNote(data.error);else show(data);
    };
    task.onerror=()=>{finish();setNote('시뮬레이션을 완료하지 못했습니다. 다시 시도해 주세요.');};
-   task.postMessage({history:file.draws,seed,fixed:fixedNumbers,excluded:excludedNumbers,avoid});
+   task.postMessage({history:file.draws,seed,fixed:fixedNumbers,excluded:excludedNumbers,avoid,coverage:prepared?.version===WEEKLY_VERSION});
   }catch(e){worker.current?.terminate();worker.current=null;setCalculating(false);setNote((e as Error).message);}
  }
  return <div className="method-five">
   <section className="panel">
-   <h2>다섯 방식으로 추천 5조합</h2>
+   <h2>주간 평가 기반 추천 5조합</h2>
    <p role="status">{r?'제'+r.targetRound+'회 대상 · 제'+r.last.round+'회까지 반영':error||'확정 당첨 기록을 불러오는 중…'}</p>
-   <p>마르코프·베이지안 추정·장기 저빈도·동반 출현 번호쌍·미출현 기간에서 한 장씩 생성합니다.</p>
-   <p className="muted">최근 10회 결과를 보고 선택한 시드 설정입니다. 과거 재현 등수는 미래 당첨 확률의 증거가 아닙니다.</p>
+   <p>추첨 전 메인 5조합이 모두 낙첨하면 통계 후보와 조합 중복 구조를 재검토합니다. 최소 한 장 5등 이상 정확 확률이 높아진 경우에만 정책을 변경합니다.</p>
+   <p className="muted">메인은 매주 채택한 정책으로 고정됩니다. 새 시드는 별도 추가 추출이며 주간 개선 실적으로 사용하지 않습니다. 1등 확률이나 수익 향상을 보장하지 않습니다.</p>
    <fieldset disabled={busy||!r}><legend>고정수·제외수 (선택)</legend><div className="controls">
     <label>고정수 (최대 5개)<input value={fixed} placeholder="예시 3, 11" onChange={e=>{setFixed(e.target.value);clear();}}/></label>
     <label>제외수<input value={excluded} placeholder="예시 2, 19" onChange={e=>{setExcluded(e.target.value);clear();}}/></label>

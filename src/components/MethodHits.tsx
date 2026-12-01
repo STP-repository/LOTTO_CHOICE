@@ -65,10 +65,10 @@ function WeeklyNumbers({numbers,matched=[],bonus}:{numbers:readonly number[];mat
 export function SelectedHistory({data}:{data?:import('../services/method-five').SelectedFiveData}) {
  if(!data)return null;
  const rows=data.history.rows;
- return <section className="panel method-hits"><h2>다섯 방식 · 최근 10회 당첨 대조</h2>
+ return <section className="panel method-hits"><h2>전환 전 다섯 방식 · 최근 10회 사후 재현</h2>
   <p>제{rows[0]?.draw.round}~{rows.at(-1)?.draw.round}회 · 매회 5조합 · 과거 결과로 선택한 설정의 사후 재현입니다.</p>
   <table className="method-hits-table"><thead><tr><th>추천 방식</th>{[1,2,3,4,5].map(rank=><th key={rank}>{rank}등</th>)}</tr></thead>
-   <tbody>{data.history.totals.map((ranks,i)=><tr key={i}><th scope="row">{String.fromCharCode(65+i)} · {data.upcoming.games[i].label}</th>
+   <tbody>{data.history.totals.map((ranks,i)=><tr key={i}><th scope="row">{String.fromCharCode(65+i)} · {rows[0]?.tickets[i]?.label??'과거 방식'}</th>
     {ranks.map((count,j)=><td key={j}>{count}</td>)}</tr>)}</tbody></table>
   <p>추첨 전에 저장한 추천의 실제 결과는 최근 당첨 결과에서 별도로 표시합니다.</p>
  </section>;
@@ -77,7 +77,7 @@ export function SelectedHistory({data}:{data?:import('../services/method-five').
 export default function DashboardMethodHits({signature}:{signature:string}) {
  const [hits,setHits]=useState<MethodHits|null>(null);
  const [error,setError]=useState('');
- const [tab,setTab]=useState<'latest'|'upcoming'|'history'>('latest');
+ const [tab,setTab]=useState<'latest'|'upcoming'|'history'|'weekly'>('latest');
  useEffect(()=>{
   const controller=new AbortController();
   const refresh=()=>fetch(import.meta.env.BASE_URL+'data/method-hits.json',{cache:'no-store',signal:controller.signal})
@@ -96,11 +96,24 @@ export default function DashboardMethodHits({signature}:{signature:string}) {
    <button type="button" className={tab==='latest'?'selected':''} aria-pressed={tab==='latest'} onClick={()=>setTab('latest')}>최근 당첨 결과</button>
    <button type="button" className={tab==='upcoming'?'selected':''} aria-pressed={tab==='upcoming'} onClick={()=>setTab('upcoming')}>이번 주 추천번호</button>
    <button type="button" className={tab==='history'?'selected':''} aria-pressed={tab==='history'} onClick={()=>setTab('history')}>과거 당첨 횟수</button>
+   <button type="button" className={tab==='weekly'?'selected':''} aria-pressed={tab==='weekly'} onClick={()=>setTab('weekly')}>매주 개선 기록</button>
   </div>
   {!data?<section className="panel method-hits"><p role="status">{error||'다섯 방식의 최신 추천·당첨 자료를 불러오는 중…'}</p></section>
-   :tab==='history'?<SelectedHistory data={data}/>
+   :tab==='weekly'?<section className="panel method-hits"><h2>매주 개선 기록</h2>
+    <p>추첨 전 저장한 메인 5조합을 평가합니다. 모두 낙첨하면 후보를 비교하고, 같은 5장의 최소 한 장 5등 이상 정확 확률이 증가할 때만 변경합니다.</p>
+    {!data.weekly?<p>주간 평가 기록이 아직 없습니다.</p>:data.weekly.reviews.slice().reverse().map(review=><article key={review.round}>
+     <h3>제{review.round}회 평가 → 제{review.targetRound}회 추천</h3>
+     <p><strong>{review.status==='applied'?'개선 적용':review.status==='retained'?'비교 후 유지':review.status==='won'?'당첨 · 정책 유지':'저장 기록 미확인'}</strong> · {review.reason}</p>
+     <p>실제 일치 개수: {review.actualMatches.join(' · ')}개 · 후보 {review.candidates.length}개</p>
+     <p>최소 한 장 5등 이상: {(review.before.probability*100).toFixed(4)}% → {(review.after.probability*100).toFixed(4)}%</p>
+     <p>5장 커버 번호: {review.before.coveredNumbers}개 → {review.after.coveredNumbers}개 · 1등 확률 {(review.after.firstPrizeProbability*100).toFixed(7)}%</p>
+     {review.candidates.length>0&&<details><summary>후보별 검증 내역</summary><table className="method-hits-table"><thead><tr><th>후보 정책</th><th>5등 이상 최소 한 장</th><th>커버 번호</th></tr></thead><tbody>{review.candidates.map((c,i)=><tr key={i}><td>{c.name}</td><td>{(c.coverage.probability*100).toFixed(4)}%</td><td>{c.coverage.coveredNumbers}</td></tr>)}</tbody></table></details>}
+    </article>)}
+    <p>예측력이 개선됐다는 뜻이 아닙니다. 정확한 조합 구조 확률만 비교하며, 검증된 개선이 없으면 변경하지 않습니다.</p>
+   </section>:tab==='history'?<SelectedHistory data={data}/>
    :tab==='upcoming'&&upcoming?<section className="panel method-hits"><h2>제{upcoming.targetRound}회 메인 추천 5조합</h2>
     <p>제{upcoming.lastRound}회까지 반영 · 시드 {upcoming.seed}</p>
+    {data.weekly&&<p>주간 채택 정책: {upcoming.games[0]?.label.replace(/ · 공동 선정 \d+$/,'')}{data.weekly.activePolicy.repair?' · 정확 확률에 따른 중복 조정':''} · 평가 근거는 ‘매주 개선 기록’에서 확인하세요.</p>}
     <div className="weekly-check-groups"><section><ul>{upcoming.games.map(game=><li key={game.slot}>
      <div className="selected-ticket-label"><strong>{game.slot}</strong> {game.label}</div><WeeklyNumbers numbers={game.numbers}/>
     </li>)}</ul></section></div>
