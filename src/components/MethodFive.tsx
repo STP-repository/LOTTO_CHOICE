@@ -4,7 +4,7 @@ import type {Dataset} from '../core/data';
 import {dataSignature} from '../core/advanced-model';
 import {parseFilterNumbers} from '../core/frequency-filter-five';
 import {loadMethodFive} from '../services/method-five';
-import {saveSelectedNumbers} from '../services/saved-numbers';
+import {saveSelectedNumbers,selectComparisonNumbers} from '../services/saved-numbers';
 import {Balls} from './Charts';
 import DrawAnimation from './DrawAnimation';
 import {SelectedHistory} from './MethodHits';
@@ -58,6 +58,16 @@ export default function MethodFive({fallback}:{fallback:Dataset|null}) {
    task.postMessage({history:file.draws,seed,fixed:fixedNumbers,excluded:excludedNumbers,avoid,coverage:prepared?.version===WEEKLY_VERSION});
   }catch(e){worker.current?.terminate();worker.current=null;setCalculating(false);setNote((e as Error).message);}
  }
+ function useForComparison(indices:number[]){
+  if(!r||!result)return;
+  try{
+   const count=selectComparisonNumbers(indices.map(i=>result.games[i].numbers),r.targetRound,
+    (fresh?'새 시드':'메인')+' 추천 · '+result.seed,
+    {signature:r.sourceSignature,settingsVersion:result.version,seed:result.seed,budget:0,count:indices.length,
+     path:'selected-comparison',lastRound:result.lastRound,targetRound:result.targetRound,generatedAt:new Date().toISOString(),lastDrawDate:r.last.date});
+   setNote(count+'조합을 이번 주 대조 번호로 선택했습니다. 대시보드의 ‘내 선택 번호’에서 확인하세요.');
+  }catch(e){setNote(e instanceof Error?e.message:String(e));}
+ }
  return <div className="method-five">
   <section className="panel">
    <h2>주간 평가 기반 추천 5조합</h2>
@@ -87,6 +97,11 @@ export default function MethodFive({fallback}:{fallback:Dataset|null}) {
     {game.explanation&&<p className="muted">{game.explanation}</p>}
    </article>)}</div>
    <p>기준 제{result.lastRound}회 · 시드 {result.seed}</p>
+   <div className="controls">
+    <button type="button" className="btn btn-primary" onClick={()=>useForComparison(games.map((_,i)=>i))}>이 시드 5조합을 당첨 대조에 사용</button>
+    <button type="button" className="btn btn-white" disabled={!selected.length} onClick={()=>useForComparison(selected)}>체크한 {selected.length}조합만 대조에 사용</button>
+   </div>
+   <p className="muted">선택해야 대조 번호가 바뀝니다. 새 시드를 다시 받아도 기존 선택은 유지됩니다. 추첨 시작 전까지만 선택을 변경할 수 있으며 이전 번호는 저장 목록에 남습니다. 사용자·브라우저별 기록이며 다른 기기와 동기화되지 않습니다.</p>
    <div className="controls">
     <button type="button" className="btn btn-primary" disabled={!selected.length} onClick={()=>{
      try{

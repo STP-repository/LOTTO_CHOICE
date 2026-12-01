@@ -5,6 +5,8 @@ import {MIXED_DISPLAY_ORDER,MIXED_EXTRA_NAMES} from '../core/top-two-portfolio';
 import type {MethodHits} from '../services/method-five';
 import integratedBacktest from './integrated-backtest.json';
 import seedBacktest from './seed-backtest-100.json';
+import {comparisonResults,SAVED_EVENT} from '../services/saved-numbers';
+import type {Draw} from '../core/data';
 
 const tunedName='조정 빈도 가중 필터';
 const integratedName='A~H 통합 공식';
@@ -74,10 +76,17 @@ export function SelectedHistory({data}:{data?:import('../services/method-five').
  </section>;
 }
 
-export default function DashboardMethodHits({signature}:{signature:string}) {
+export default function DashboardMethodHits({signature,draws=[]}:{signature:string;draws?:Draw[]}) {
  const [hits,setHits]=useState<MethodHits|null>(null);
  const [error,setError]=useState('');
- const [tab,setTab]=useState<'latest'|'upcoming'|'history'|'weekly'>('latest');
+ const [tab,setTab]=useState<'mine'|'latest'|'upcoming'|'history'|'weekly'>('mine');
+ const [selectionVersion,setSelectionVersion]=useState(0),[comparisonRound,setComparisonRound]=useState(0);
+ useEffect(()=>{const refresh=()=>setSelectionVersion(v=>v+1);window.addEventListener(SAVED_EVENT,refresh);window.addEventListener('storage',refresh);
+  return()=>{window.removeEventListener(SAVED_EVENT,refresh);window.removeEventListener('storage',refresh);};},[]);
+ void selectionVersion;
+ const personal=comparisonResults(draws),personalRounds=[...new Set(personal.map(row=>row.round))].sort((a,b)=>b-a);
+ const shownRound=personalRounds.includes(comparisonRound)?comparisonRound:personalRounds[0];
+ const personalRows=personal.filter(row=>row.round===shownRound),personalDraw=personalRows[0]?.draw;
  useEffect(()=>{
   const controller=new AbortController();
   const refresh=()=>fetch(import.meta.env.BASE_URL+'data/method-hits.json',{cache:'no-store',signal:controller.signal})
@@ -93,12 +102,27 @@ export default function DashboardMethodHits({signature}:{signature:string}) {
  const actualBest=data?.archive.flatMap(row=>row.tickets.filter(ticket=>ticket.rank).map(ticket=>ticket.rank!)).sort((a,b)=>a-b)[0];
  return <div className="weekly-check">
   <div className="segmented" role="group" aria-label="추천 당첨 내역">
-   <button type="button" className={tab==='latest'?'selected':''} aria-pressed={tab==='latest'} onClick={()=>setTab('latest')}>최근 당첨 결과</button>
+   <button type="button" className={tab==='mine'?'selected':''} aria-pressed={tab==='mine'} onClick={()=>setTab('mine')}>내 선택 번호</button>
+   <button type="button" className={tab==='latest'?'selected':''} aria-pressed={tab==='latest'} onClick={()=>setTab('latest')}>메인 당첨 결과</button>
    <button type="button" className={tab==='upcoming'?'selected':''} aria-pressed={tab==='upcoming'} onClick={()=>setTab('upcoming')}>이번 주 추천번호</button>
    <button type="button" className={tab==='history'?'selected':''} aria-pressed={tab==='history'} onClick={()=>setTab('history')}>과거 당첨 횟수</button>
    <button type="button" className={tab==='weekly'?'selected':''} aria-pressed={tab==='weekly'} onClick={()=>setTab('weekly')}>매주 개선 기록</button>
   </div>
-  {!data?<section className="panel method-hits"><p role="status">{error||'다섯 방식의 최신 추천·당첨 자료를 불러오는 중…'}</p></section>
+  {tab==='mine'?<section className="panel method-hits"><h2>내가 선택한 번호 · 당첨 대조</h2>
+   {!personalRows.length?<p>아직 선택한 대조 번호가 없습니다. 추천번호 생성에서 메인 또는 새 시드를 받은 뒤 ‘당첨 대조에 사용’을 눌러 주세요.</p>:<>
+    <label>대조 회차 <select aria-label="내 선택 번호 대조 회차" value={shownRound} onChange={e=>setComparisonRound(Number(e.target.value))}>{personalRounds.map(round=><option key={round} value={round}>제{round}회</option>)}</select></label>
+    <p>{personalDraw?'추첨 결과 확정 · 선택했던 번호 그대로 대조':'추첨 대기 · 당첨번호가 반영되면 자동 대조'} · {personalRows.length}조합 선택</p>
+    {personalDraw&&<div className="weekly-check-draw"><div><p>실제 당첨번호</p><WeeklyNumbers numbers={personalDraw.numbers} matched={personalDraw.numbers}/></div><div><p>보너스</p><WeeklyNumbers numbers={[personalDraw.bonus]} bonus={personalDraw.bonus}/></div></div>}
+    <div className="weekly-check-groups"><section><ul>{personalRows.map((row,i)=><li key={row.id}>
+     <div className="selected-ticket-label"><strong>{i+1}</strong> {row.method}</div>
+     <WeeklyNumbers numbers={row.numbers} matched={row.result?.matched} bonus={row.draw?.bonus}/>
+     <span className="weekly-check-result">{row.result?row.result.matched.length+'개 일치 · '+(row.result.rank?row.result.rank+'등':'낙첨'):'추첨 대기'}</span>
+     <small>선택 {new Date(row.comparisonSelectedAt!).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</small>
+    </li>)}</ul></section></div>
+   </>}
+   <p>선택 번호는 현재 사용자·브라우저에 저장됩니다. 새 시드를 생성해도 직접 다시 선택하기 전에는 바뀌지 않습니다.</p>
+   <p className="muted">개인 선택 결과와 공통 메인 추천의 결과는 구분합니다. ‘매주 개선 기록’은 공통 메인 5조합을 평가한 기록입니다.</p>
+  </section>:!data?<section className="panel method-hits"><p role="status">{error||'다섯 방식의 최신 추천·당첨 자료를 불러오는 중…'}</p></section>
    :tab==='weekly'?<section className="panel method-hits"><h2>매주 개선 기록</h2>
     <p>추첨 전 저장한 메인 5조합을 평가합니다. 모두 낙첨하면 후보를 비교하고, 같은 5장의 최소 한 장 5등 이상 정확 확률이 증가할 때만 변경합니다.</p>
     {!data.weekly?<p>주간 평가 기록이 아직 없습니다.</p>:data.weekly.reviews.slice().reverse().map(review=><article key={review.round}>
